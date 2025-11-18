@@ -1,65 +1,191 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import React, { useState, useEffect } from "react";
+
+const ROWS = 10;
+const COLS = 10;
+const MINES = 10;
+
+export default function MinesweeperPage() {
+  const [board, setBoard] = useState([]);
+  const [revealed, setRevealed] = useState([]);
+  const [gameOver, setGameOver] = useState(false);
+
+  useEffect(() => {
+    initGame();
+  }, []);
+
+  function initGame() {
+    // เตรียมบอร์ด
+    let temp = Array.from({ length: ROWS }, () =>
+      Array.from({ length: COLS }, () => ({
+        mine: false,
+        number: 0,
+      }))
+    );
+
+    // วางระเบิด random
+    let placed = 0;
+    while (placed < MINES) {
+      let r = Math.floor(Math.random() * ROWS);
+      let c = Math.floor(Math.random() * COLS);
+
+      if (!temp[r][c].mine) {
+        temp[r][c].mine = true;
+        placed++;
+      }
+    }
+
+    // คำนวณตัวเลขรอบระเบิด
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        if (temp[r][c].mine) continue;
+
+        let count = 0;
+        for (let dr of [-1, 0, 1]) {
+          for (let dc of [-1, 0, 1]) {
+            let nr = r + dr;
+            let nc = c + dc;
+            if (
+              nr >= 0 &&
+              nr < ROWS &&
+              nc >= 0 &&
+              nc < COLS &&
+              temp[nr][nc].mine
+            ) {
+              count++;
+            }
+          }
+        }
+        temp[r][c].number = count;
+      }
+    }
+
+    setBoard(temp);
+
+    // บอร์ด revealed (false ทั้งหมด)
+    setRevealed(
+      Array.from({ length: ROWS }, () =>
+        Array.from({ length: COLS }, () => false)
+      )
+    );
+
+    setGameOver(false);
+  }
+
+  function revealCell(r, c) {
+    if (gameOver || revealed[r][c]) return;
+
+    const newRevealed = revealed.map((row) => [...row]);
+    const stack = [[r, c]];
+
+    while (stack.length) {
+      let [cr, cc] = stack.pop();
+
+      if (newRevealed[cr][cc]) continue;
+
+      newRevealed[cr][cc] = true;
+
+      if (board[cr][cc].mine) {
+        setGameOver(true);
+        break;
+      }
+
+      // auto reveal
+      if (board[cr][cc].number === 0) {
+        for (let dr of [-1, 0, 1]) {
+          for (let dc of [-1, 0, 1]) {
+            let nr = cr + dr;
+            let nc = cc + dc;
+            if (
+              nr >= 0 &&
+              nr < ROWS &&
+              nc >= 0 &&
+              nc < COLS &&
+              !newRevealed[nr][nc]
+            ) {
+              stack.push([nr, nc]);
+            }
+          }
+        }
+      }
+    }
+
+    setRevealed(newRevealed);
+  }
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.js file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
+    <div style={styles.container}>
+      <h1>Minesweeper</h1>
+
+      {gameOver && <h2 style={{ color: "red" }}>💥 Game Over!</h2>}
+
+      <button style={styles.btn} onClick={initGame}>
+        🔄 Restart
+      </button>
+
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: `repeat(${COLS}, 40px)`,
+          gap: "4px",
+        }}
+      >
+        {board.map((row, r) =>
+          row.map((cell, c) => (
+            <div
+              key={`${r}-${c}`}
+              onClick={() => revealCell(r, c)}
+              style={{
+                ...styles.cell,
+                ...(revealed[r][c] ? styles.revealed : {}),
+                ...(revealed[r][c] && cell.mine ? styles.mine : {}),
+              }}
             >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+              {revealed[r][c] && !cell.mine && cell.number > 0
+                ? cell.number
+                : ""}
+              {revealed[r][c] && cell.mine ? "💣" : ""}
+            </div>
+          ))
+        )}
+      </div>
     </div>
   );
 }
+
+const styles = {
+  container: {
+    padding: "20px",
+    textAlign: "center",
+  },
+  btn: {
+    background: "#4a90e2",
+    color: "white",
+    padding: "10px 20px",
+    borderRadius: "8px",
+    border: "none",
+    cursor: "pointer",
+    marginBottom: "20px",
+  },
+  cell: {
+    width: "40px",
+    height: "40px",
+    background: "#ccc",
+    display: "flex",
+    justifyContent: "center",
+    alignItems: "center",
+    fontWeight: "bold",
+    borderRadius: "6px",
+    cursor: "pointer",
+    fontSize: "20px",
+  },
+  revealed: {
+    background: "#11eb15ff",
+    cursor: "default",
+  },
+  mine: {
+    background: "#ff6b6b",
+    color: "white",
+  },
+};
